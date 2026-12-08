@@ -14,13 +14,13 @@
 ## QoL
 - [ ] Quick tag add
 - [ ] Hidden tags
-- [ ] Minimize to tray
 
 ## Ui Modularity
 - [ ] Process info in terminal window
 - [ ] Panes for terminal window (perhaps unify terminal and main window)
 - [ ] Game info in terminal window (with setting)
 - [ ] Thumbnail size preferences
+- [ ] Minimize to tray
 
 ## Scripting/IPC
 - [ ] Do not require GUI application for install
