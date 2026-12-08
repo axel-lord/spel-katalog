@@ -50,15 +50,15 @@ sanity: fmt test-all
 
 # Install a crate by path.
 install-crate CRATE:
-	cargo +nightly install --path crates/{{CRATE}} -Z build-std=std,panic_abort -Z build-std-features="optimize_for_size"
+	cargo +nightly install --path crates/{{CRATE}}
 
 # Build crate by name.
 build-crate CRATE *EXTRA:
-	cargo +nightly build --release -p {{CRATE}} -Z build-std=std,panic_abort -Z build-std-features="optimize_for_size" {{EXTRA}}
+	cargo +nightly build --release -p {{CRATE}} {{EXTRA}}
 
 # Run a crate by name.
 run-crate CRATE *EXTRA:
-	cargo +nightly run --release -p {{CRATE}} -Z build-std=std,panic_abort -Z build-std-features="optimize_for_size" {{EXTRA}}
+	cargo +nightly run --release -p {{CRATE}} {{EXTRA}}
 
 install-daemon: (build-crate daemon_crate)
 	mkdir -p $XDG_DATA_HOME/spel-katalog

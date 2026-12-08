@@ -13,6 +13,7 @@ macro_rules! spec {
 /// Create a syn file with the given items.
 pub fn file(items: &mut dyn Iterator<Item = Item>) -> File {
     File {
+        frontmatter: None,
         shebang: None,
         attrs: Vec::new(),
         items: items.collect(),
