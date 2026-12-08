@@ -34,7 +34,7 @@ test-miri *EXTRA:
 	cargo miri test {{EXTRA}}
 
 # Format crates.
-fmt:
+fmt: autoinherit
 	cargo fmt --all
 
 # Check all features and targets
@@ -46,19 +46,19 @@ autoinherit:
 	cargo autoinherit --prefer-simple-dotted
 
 # Sanity and format check
-sanity: autoinherit fmt test-all
+sanity: fmt test-all
 
 # Install a crate by path.
 install-crate CRATE:
-	cargo +nightly install --path {{CRATE}} -Z build-std=std,panic_abort -Z build-std-features="optimize_for_size"
+	cargo +nightly install --path crates/{{CRATE}}
 
 # Build crate by name.
 build-crate CRATE *EXTRA:
-	cargo +nightly build --release -p {{CRATE}} -Z build-std=std,panic_abort -Z build-std-features="optimize_for_size" {{EXTRA}}
+	cargo +nightly build --release -p {{CRATE}} {{EXTRA}}
 
 # Run a crate by name.
 run-crate CRATE *EXTRA:
-	cargo +nightly run --release -p {{CRATE}} -Z build-std=std,panic_abort -Z build-std-features="optimize_for_size" {{EXTRA}}
+	cargo +nightly run --release -p {{CRATE}} {{EXTRA}}
 
 install-daemon: (build-crate daemon_crate)
 	mkdir -p $XDG_DATA_HOME/spel-katalog
@@ -72,6 +72,9 @@ build *EXTRA: autoinherit fmt (build-crate crate EXTRA)
 
 # Run project.
 run *EXTRA: autoinherit fmt (run-crate crate EXTRA)
+
+# Run daemon.
+run-daemon *EXTRA: autoinherit fmt (run-crate daemon_crate EXTRA)
 
 # Run project with profiling.
 profile *EXTRA:

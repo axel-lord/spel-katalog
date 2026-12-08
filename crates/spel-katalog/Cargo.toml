@@ -1,0 +1,81 @@
+[package]
+name = "spel-katalog"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+profiling = ["spel-katalog-profiler/std_time"]
+
+[dependencies]
+bytes.workspace = true
+color-eyre.workspace = true
+dashmap.workspace = true
+derive_more = { workspace = true, features = ["from", "is_variant", "display", "into_iterator", "as_ref", "deref", "into", "deref_mut"] }
+env_logger.workspace = true
+flume.workspace = true
+iced_aw = { workspace = true, features = ["context_menu"] }
+iced_core.workspace = true
+iced_futures.workspace = true
+iced_renderer.workspace = true
+iced_runtime.workspace = true
+iced_widget.workspace = true
+iced_winit.workspace = true
+image.workspace = true
+itertools.workspace = true
+log = { workspace = true, features = ["max_level_debug", "release_max_level_info"] }
+mimalloc.workspace = true
+open.workspace = true
+parking_lot.workspace = true
+rayon.workspace = true
+regex.workspace = true
+rfd.workspace = true
+rustc-hash.workspace = true
+rustix = { workspace = true, features = ["process"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+shell-words.workspace = true
+smol.workspace = true
+spel-katalog-assets.workspace = true
+spel-katalog-api.workspace = true
+spel-katalog-cli.workspace = true
+spel-katalog-common.workspace = true
+spel-katalog-enthread.workspace = true
+spel-katalog-formats.workspace = true
+spel-katalog-games.workspace = true
+spel-katalog-gather.workspace = true
+spel-katalog-info.workspace = true
+spel-katalog-install.workspace = true
+spel-katalog-installer.workspace = true
+spel-katalog-ipc.workspace = true
+spel-katalog-log.workspace = true
+spel-katalog-native.workspace = true
+spel-katalog-profiler.workspace = true
+spel-katalog-run.workspace = true
+spel-katalog-settings-view.workspace = true
+spel-katalog-settings.workspace = true
+spel-katalog-sink.workspace = true
+spel-katalog-terminal.workspace = true
+spel-katalog-widget.workspace = true
+spel-katalog-tag-filter.workspace = true
+spel-katalog-process-view.workspace = true
+spel-katalog-list-menu.workspace = true
+spel-katalog-log-view.workspace = true
+spel-katalog-fold-with.workspace = true
+spel-katalog-functional.workspace = true
+strsim.workspace = true
+tap.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+unicode-segmentation.workspace = true
+users.workspace = true
+uuid = { workspace = true, features = ["v4", "v7"] }
+xdg.workspace = true
+yaml-rust2.workspace = true
+
+[build-dependencies]
+spel-katalog-settings-build.workspace = true
+
+[lints]
+workspace = true
