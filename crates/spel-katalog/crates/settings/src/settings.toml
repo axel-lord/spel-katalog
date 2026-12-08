@@ -133,6 +133,11 @@ title = "Wine Dll Overrides"
 help = "Dlls to override with \"native,builtin\", separated by ';'"
 string = ""
 
+[QuickTags]
+title = "Quick Tags"
+help = "Tags which can be added from the context menu in main view, split using shell spliting rules"
+string = ""
+
 [SandboxExtras]
 title = "Sandbox Extras"
 help = "Additional paths which may be read from sandbox, separated by ';'"

@@ -424,6 +424,51 @@ impl App {
             ::spel_katalog_games::Request::InstallGame => {
                 return self.open_installer(None);
             }
+            ::spel_katalog_games::Request::AddTag(game_id, name) => {
+                let game_db = self.games_db.clone();
+                let game_id = match game_id {
+                    ::spel_katalog_formats::GameId::Lutris(id) => {
+                        ::log::warn!("application will not add tags to lutris game ({id})");
+                        return Task::none();
+                    }
+                    ::spel_katalog_formats::GameId::Native(uuid) => uuid,
+                };
+                let tag = ::spel_katalog_formats::Tag { name };
+                let tag_id = self.tags.entry(tag.clone()).or_insert_with(TagId::new);
+                if let Some(game) = self.games.by_uuid_mut(game_id) {
+                    game.tags.insert(*tag_id);
+                }
+                let update_info = if let ::spel_katalog_info::State::Native { state } =
+                    &mut self.info
+                    && state.uuid == game_id
+                {
+                    let tag = tag.clone();
+                    state
+                        .update_content(|game| {
+                            game.tags.insert(tag);
+                        })
+                        .map(|message| {
+                            message
+                                .map_request(::spel_katalog_info::Request::NativeInfo)
+                                .map_message(::spel_katalog_info::Message::NativeInfo)
+                                .pipe(Message::Info)
+                        })
+                } else {
+                    Task::none()
+                };
+                return Task::future(::smol::unblock(move || {
+                    let result = game_db.update_game(game_id, &|game_config| {
+                        game_config.tags.insert(tag.clone());
+                    });
+                    if let Err(err) = result {
+                        ::log::error!(
+                            "could not add tag {tag:?} to game with uuid {game_id}\n{err}"
+                        );
+                    }
+                }))
+                .discard()
+                .chain(update_info);
+            }
         }
         Task::none()
     }

@@ -131,7 +131,7 @@ pub enum InsertGameError {
     ReplaceGame(::rusqlite::Error),
     /// Game config could not be serialized as toml.
     #[error("could not serialize game config, {0}")]
-    SerializeConfig(::toml::ser::Error),
+    SerializeConfig(#[from] ::toml::ser::Error),
     /// Game config could not be compressed.
     #[error("could not compress game config, {0}")]
     CompressConfig(::std::io::Error),
@@ -165,10 +165,62 @@ pub enum GetError {
     DecompressConfig(::std::io::Error),
     /// Could not deserialize game data.
     #[error("could not deserialize game data, {0}")]
-    DeserializeConfig(::toml::de::Error),
+    DeserializeConfig(#[from] ::toml::de::Error),
     /// Could not decode image.
     #[error("could not decode image, {0}")]
     DecodeImage(::image::ImageError),
+}
+
+/// Error returned when [Pool::update_game] fails.
+#[derive(Debug, ::thiserror::Error, IsVariant)]
+pub enum UpdateError {
+    /// Statement preparation or database connection failed.
+    #[error(transparent)]
+    Database(#[from] DbError),
+    /// Replace statement failed.
+    #[error("could not replace game using statement, {0}")]
+    ReplaceGame(::rusqlite::Error),
+    /// Game config could not be serialized as toml.
+    #[error("could not serialize game config, {0}")]
+    SerializeConfig(#[from] ::toml::ser::Error),
+    /// Game config could not be compressed.
+    #[error("could not compress game config, {0}")]
+    CompressConfig(::std::io::Error),
+    /// No games found matching the uuid.
+    #[error("query failed, {0}")]
+    NoResults(::rusqlite::Error),
+    /// Config could not be decompressed.
+    #[error("could not decompress config")]
+    DecompressConfig(::std::io::Error),
+    /// Could not deserialize game data.
+    #[error("could not deserialize game data, {0}")]
+    DeserializeConfig(#[from] ::toml::de::Error),
+    /// Could not decode image.
+    #[error("could not decode image, {0}")]
+    DecodeImage(::image::ImageError),
+}
+
+impl From<InsertGameError> for UpdateError {
+    fn from(value: InsertGameError) -> Self {
+        match value {
+            InsertGameError::Database(db_error) => UpdateError::Database(db_error),
+            InsertGameError::ReplaceGame(error) => UpdateError::ReplaceGame(error),
+            InsertGameError::SerializeConfig(error) => UpdateError::SerializeConfig(error),
+            InsertGameError::CompressConfig(error) => UpdateError::CompressConfig(error),
+        }
+    }
+}
+
+impl From<GetError> for UpdateError {
+    fn from(value: GetError) -> Self {
+        match value {
+            GetError::Database(db_error) => UpdateError::Database(db_error),
+            GetError::NoResults(error) => UpdateError::NoResults(error),
+            GetError::DecompressConfig(error) => UpdateError::DecompressConfig(error),
+            GetError::DeserializeConfig(error) => UpdateError::DeserializeConfig(error),
+            GetError::DecodeImage(image_error) => UpdateError::DecodeImage(image_error),
+        }
+    }
 }
 
 /// Error returned when [Pool::remove_thumb] fails to remove a thumbnail.
@@ -304,27 +356,26 @@ impl Pool {
     /// # Errors
     /// If the game cannot be retrieved.
     pub fn get_game(&self, game_id: Uuid) -> Result<NativeGameConfig, GetError> {
-        const SELECT_GAME: &str = r"
-            SELECT config FROM games
-            WHERE uuid = $1
-        ";
         let conn = self.get_conn()?;
-        let mut stmt = Self::prep_stmt(&conn, SELECT_GAME)?;
+        Self::get_game_(&conn, game_id)
+    }
 
-        let decoded = stmt
-            .query_one((game_id,), |row| {
-                let bytes = row.get_ref(0)?.as_bytes()?;
-                let mut buf = BytesMut::with_capacity(bytes.len()).writer();
-                let mut config_reader = GzDecoder::new(bytes);
-                let result = ::std::io::copy(&mut config_reader, &mut buf);
-                let buf = buf.into_inner();
-                Ok(result.map(move |_| buf))
-            })
-            .map_err(GetError::NoResults)?
-            .map_err(GetError::DecompressConfig)?;
-        let parsed = ::toml::from_slice::<NativeGameConfig>(&decoded)
-            .map_err(GetError::DeserializeConfig)?;
-        Ok(parsed)
+    /// Update game config.
+    ///
+    /// Returns the updated config after inserting it into the database.
+    ///
+    /// # Errors
+    /// See [get_game][Self::get_game] and [insert_game][Self::insert_game].
+    pub fn update_game(
+        &self,
+        game_id: Uuid,
+        update: &dyn for<'a> Fn(&'a mut NativeGameConfig),
+    ) -> Result<NativeGameConfig, UpdateError> {
+        let conn = self.get_conn()?;
+        let mut game_config = Self::get_game_(&conn, game_id)?;
+        update(&mut game_config);
+        Self::insert_game_(&conn, game_id, &game_config, None, &mut Vec::new())?;
+        Ok(game_config)
     }
 
     /// Remove game from database.
@@ -516,6 +567,36 @@ impl Pool {
         }
 
         Ok(())
+    }
+
+    /// Get a game from database.
+    ///
+    /// # Errors
+    /// If the game cannot be retrieved.
+    pub fn get_game_(
+        conn: &::rusqlite::Connection,
+        game_id: Uuid,
+    ) -> Result<NativeGameConfig, GetError> {
+        const SELECT_GAME: &str = r"
+            SELECT config FROM games
+            WHERE uuid = $1
+        ";
+        let mut stmt = Self::prep_stmt(conn, SELECT_GAME)?;
+
+        let decoded = stmt
+            .query_one((game_id,), |row| {
+                let bytes = row.get_ref(0)?.as_bytes()?;
+                let mut buf = BytesMut::with_capacity(bytes.len()).writer();
+                let mut config_reader = GzDecoder::new(bytes);
+                let result = ::std::io::copy(&mut config_reader, &mut buf);
+                let buf = buf.into_inner();
+                Ok(result.map(move |_| buf))
+            })
+            .map_err(GetError::NoResults)?
+            .map_err(GetError::DecompressConfig)?;
+        let parsed = ::toml::from_slice::<NativeGameConfig>(&decoded)
+            .map_err(GetError::DeserializeConfig)?;
+        Ok(parsed)
     }
 
     /// Insert a thumbnail or replace it.

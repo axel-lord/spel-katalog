@@ -11,16 +11,15 @@
 - [ ] Remove usage of settings from as many places as possible
 - [ ] Comment main crate
 
-## QoL
-- [ ] Quick tag add
-- [ ] Hidden tags
-
 ## Ui Modularity
 - [ ] Process info in terminal window
 - [ ] Panes for terminal window (perhaps unify terminal and main window)
 - [ ] Game info in terminal window (with setting)
 - [ ] Thumbnail size preferences
 - [ ] Minimize to tray
+
+## Tags
+- [ ] Hidden tags
 
 ## Scripting/IPC
 - [ ] Do not require GUI application for install
@@ -67,6 +66,7 @@
 - [x] Simplified/collapsed process view tree
 - [x] Do not log no such directory as an error in process open (as it is expected after the process is closed)
 - [x] Aquire old running process ids on startup.
+- [x] Quick tag add
 
 ## Fixes
 - [x] Dummy exe of installer not "moved"

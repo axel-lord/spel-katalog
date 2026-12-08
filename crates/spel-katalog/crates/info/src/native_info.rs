@@ -219,6 +219,20 @@ impl State {
         self.with_content(Some)
     }
 
+    /// Update displayed content.
+    pub fn update_content(
+        &self,
+        update: impl 'static + Send + FnOnce(&mut NativeGameConfig),
+    ) -> Task<OrRequest<Message, Request>> {
+        self.with_content(move |mut game| {
+            update(&mut game);
+            Box::new(game)
+                .pipe(Message::UpdateConfig)
+                .into_message()
+                .pipe(Some)
+        })
+    }
+
     /// Update state using message.
     pub fn update(
         &mut self,

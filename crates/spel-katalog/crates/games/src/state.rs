@@ -173,6 +173,8 @@ pub enum Request {
     Convert(GameId),
     /// Open game install view.
     InstallGame,
+    /// Add a tag to a game.
+    AddTag(GameId, String),
 }
 
 /// Messages produced by game areas.
@@ -621,7 +623,11 @@ impl State {
     }
 
     /// Get a card to display a game thumbnail.
-    fn card<'a>(&self, game: &'a WithThumb) -> Element<'a, OrRequest<Message, Request>> {
+    fn card<'a>(
+        &self,
+        game: &'a WithThumb,
+        settings: &'a Settings,
+    ) -> Element<'a, OrRequest<Message, Request>> {
         let id = game.id();
         let handle = game.thumb.as_ref().or(game.thumb_thumb.as_ref());
         let selected = self.selected;
@@ -693,7 +699,7 @@ impl State {
         .map(OrRequest::<Message, Request>::from);
 
         let element = ContextMenu::new(element, move || {
-            ListMenu::new()
+            let menu = ListMenu::new()
                 .label("Spel Katalog")
                 .separator()
                 .button("Install Game", || Request::InstallGame.into_request())
@@ -706,8 +712,26 @@ impl State {
                 .button("Batch", move || Message::BatchSelect(id).into_message())
                 .button("Info", move || Message::SelectId(id).into_message())
                 .separator()
-                .button("Convert", move || Request::Convert(id).into_request())
-                .into()
+                .button("Convert", move || Request::Convert(id).into_request());
+
+            let quick_tags = settings.get::<::spel_katalog_settings::QuickTags>().trim();
+            if !quick_tags.is_empty()
+                && let Ok(quick_tags) = ::shell_words::split(quick_tags)
+            {
+                quick_tags
+                    .into_iter()
+                    .fold(
+                        menu.separator().label("Add Tag").separator(),
+                        |menu, tag| {
+                            menu.button(tag.clone(), move || {
+                                Request::AddTag(id, tag.clone()).into_request()
+                            })
+                        },
+                    )
+                    .into()
+            } else {
+                menu.into()
+            }
         })
         .into();
 
@@ -716,7 +740,7 @@ impl State {
     }
 
     /// Render elements.
-    pub fn view(&self, settings: &Settings) -> Element<'_, OrRequest<Message, Request>> {
+    pub fn view<'a>(&'a self, settings: &'a Settings) -> Element<'a, OrRequest<Message, Request>> {
         let should_unload_thumbnails = settings.get::<UnloadThumbnails>().is_yes();
         widget::responsive(move |size| {
             let columns = ((size.width / 150.0) as usize).clamp(1, 24);
@@ -728,7 +752,7 @@ impl State {
                     let mut watched = Vec::new();
 
                     for game in chunk {
-                        grid = grid.push(self.card(game));
+                        grid = grid.push(self.card(game, settings));
                         if let GameId::Native(uuid) = game.id() {
                             watched.push(uuid);
                         }

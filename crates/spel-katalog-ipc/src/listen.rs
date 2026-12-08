@@ -132,7 +132,6 @@ impl IpcListener {
     ///
     /// # Errors
     /// On fatal listener errors they are returned.
-    #[expect(clippy::future_not_send, reason = "intended to run on a single thread")]
     pub async fn listen(
         self,
         response: impl AsyncFn(IncomingRequest) -> Result<Bytes, HttpResponse>,
@@ -147,7 +146,6 @@ impl IpcListener {
     ///
     /// # Errors
     /// On fatal listener errors they are returned.
-    #[expect(clippy::future_not_send, reason = "intended to run on a single thread")]
     pub async fn resolve(
         self,
         resolve: impl AsyncFn(MethodResolver) -> MethodResolver,
