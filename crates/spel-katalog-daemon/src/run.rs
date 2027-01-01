@@ -11,7 +11,6 @@ use ::smol::{
     io::{self, AsyncReadExt, AsyncWriteExt},
 };
 use ::spel_katalog_formats::daemon;
-use ::spel_katalog_ipc::http::HttpResponse;
 use ::spel_katalog_run::id_channel;
 use ::spel_katalog_settings::Settings;
 use ::spel_katalog_sink::SinkBuilder;
@@ -24,7 +23,7 @@ use ::uuid::Uuid;
 /// If the request is invalid, or fails to run.
 pub async fn run(
     incoming: daemon::request::RunConfig<Settings>,
-) -> Result<daemon::response::Run, HttpResponse> {
+) -> ::color_eyre::Result<daemon::response::Run> {
     let daemon::request::RunConfig {
         config,
         run_mode,
@@ -36,7 +35,7 @@ pub async fn run(
     if let Some(parent) = fifo_path.parent() {
         fs::create_dir_all(parent).await?;
     }
-    let fifo_path = ::smol::unblock(move || -> Result<_, HttpResponse> {
+    let fifo_path = ::smol::unblock(move || -> ::color_eyre::Result<_> {
         ::rustix::fs::mkfifoat(::rustix::fs::CWD, &fifo_path, Mode::RUSR | Mode::WUSR)?;
         Ok(fifo_path)
     })

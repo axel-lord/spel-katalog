@@ -178,70 +178,95 @@ impl App {
         {
             entry.insert(EnvValue::Unset { unset: true });
         };
-        let task = async move {
-            let conn =
-                ::spel_katalog_ipc::IpcSender::connect(settings.xdg(), "spel-katalog-daemon-ipc")
-                    .await;
-
-            match conn {
-                Ok(conn) => {
-                    ::log::info!("posting game run ipc request\n{game:#?}");
-                    let response = conn
-                        .post(daemon::request::RunConfig {
-                            config: game,
-                            run_mode,
-                            settings,
-                        })
+        let game_native = game.clone();
+        let run_game = ::smol::unblock(move || {
+            ::smol::block_on(async {
+                let runtime_dir = settings
+                    .xdg()
+                    .get_runtime_directory()
+                    .map_err(|err| ::log::error!("could not get runtime directory\n{err}"))
+                    .ok()?;
+                let path = runtime_dir.join("spel-katalog-daemon-ipc.sock");
+                ::log::info!("sending game run ipc request\n{game:#?}");
+                let run_config = daemon::request::RunConfig {
+                    config: game,
+                    run_mode,
+                    settings,
+                };
+                let message = ::katalog_lib::ipc::Message {
+                    key: "run",
+                    body: run_config,
+                }
+                .serialized()
+                .map_err(|err| ::log::error!("could not serialize run message\n{err}"))
+                .ok()?;
+                ::log::info!("sending run request:\n{:#?}", message.unsealed());
+                let response =
+                    ::katalog_lib::ipc::exchange(&path, message, b"run.response", Some(b"run.err"))
                         .await
+                        .map_err(|err| ::log::error!("run request returned an error\n{err}"))
+                        .ok()?
+                        .body_deserialized::<daemon::response::Run>()
                         .map_err(|err| {
-                            ::log::error!("could not send ipc request to run game config\n{err}")
+                            ::log::error!("could not deserialize rresponse to run request\n{err}")
                         })
                         .ok()?;
-                    ::log::info!("received run game response: {response:#?}");
-                    let message = match response {
-                        daemon::response::Run::CreatedPipe { name, path, pid } => async move {
-                            let fifo = ::smol::fs::File::open(&path).await?;
-                            let [stdout, _] = sink_builder.writers(|| name)?;
+
+                match response {
+                    daemon::response::Run::CreatedPipe { name, path, pid } => {
+                        let copy_output = async move {
+                            let fifo = ::smol::fs::File::open(&path)
+                                .await
+                                .map_err(|err| ::log::error!("could not open game pipe\n{err}"))
+                                .ok()?;
+                            let [stdout, _] = sink_builder
+                                .writers(|| name)
+                                .map_err(|err| ::log::error!("could get sink builder\n{err}"))
+                                .ok()?;
                             let writer = stdout.into_async();
-                            Ok(Task::batch([
-                                Task::done(Message::ViewProcess { pid }),
-                                Task::future(::smol::io::copy(fifo, writer)).discard(),
-                            ]))
-                        }
-                        .await
-                        .map_err(|err: ::smol::io::Error| {
-                            ::log::error!("error while reading fifo\n{err}")
-                        })
-                        .ok()?,
-                        daemon::response::Run::CouldNotRun { name } => {
-                            ::log::error!("could not run {name}");
-                            return None;
-                        }
-                    };
-                    Some(message)
+                            _ = ::smol::io::copy(fifo, writer).await;
+                            Some(())
+                        };
+                        Some(Task::batch([
+                            Task::done(Message::ViewProcess { pid }),
+                            Task::future(copy_output).discard(),
+                        ]))
+                    }
+                    daemon::response::Run::CouldNotRun { name } => {
+                        ::log::error!("could not run {name}");
+                        None
+                    }
                 }
-                Err(err) => {
-                    ::log::error!(
-                        "could not connect to daemon ipc socket, running game from main\n{err}"
-                    );
+            })
+        });
 
-                    let (tx, _) = id_channel();
+        let settings = self.settings.snapshot();
+        let sink_builder = self.sink_builder.clone();
+        let task = async move {
+            if let Some(batch) = run_game.await {
+                return batch;
+            };
 
-                    ::spel_katalog_run::run_native_game(
-                        game,
-                        run_mode,
-                        &settings,
-                        sink_builder,
-                        tx,
-                    )?
-                    .await
-                    .map(Message::from)
-                    .map(Task::done)
-                }
-            }
+            ::log::info!("could not connect to daemon ipc socket, running game from app");
+
+            let (tx, _) = id_channel();
+            let Some(run_native) = ::spel_katalog_run::run_native_game(
+                game_native,
+                run_mode,
+                &settings,
+                sink_builder,
+                tx,
+            ) else {
+                return Task::none();
+            };
+
+            run_native
+                .await
+                .map(Message::from)
+                .map_or_else(Task::none, Task::done)
         };
 
-        Task::future(task).and_then(::core::convert::identity)
+        Task::future(task).then(::core::convert::identity)
     }
 
     pub fn run_game(&mut self, id: GameId, safety: Safety, no_game: bool) -> Task<Message> {

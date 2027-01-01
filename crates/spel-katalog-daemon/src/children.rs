@@ -2,20 +2,19 @@
 
 use ::std::path::Path;
 
-use ::color_eyre::eyre::Context;
+use ::color_eyre::{Section, eyre::eyre};
 use ::smol::{fs, stream::StreamExt};
 use ::spel_katalog_formats::daemon;
-use ::spel_katalog_ipc::http::HttpResponse;
 
 /// Get child processes.
 ///
 /// # Errors
 /// If the processes cannot be collected.
-pub async fn children() -> Result<daemon::response::Children, HttpResponse> {
+pub async fn children() -> ::color_eyre::Result<daemon::response::Children> {
     let task_dir = Path::new("/proc/self/task/");
     let read_dir = fs::read_dir(task_dir)
         .await
-        .wrap_err_with(|| format!("could not read directory {task_dir:?}"))?;
+        .map_err(|err| eyre!("could not read directory {task_dir:?}").error(err))?;
 
     let mut response = daemon::response::Children::default();
 
