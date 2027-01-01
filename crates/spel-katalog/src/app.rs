@@ -25,6 +25,7 @@ use ::tap::Pipe;
 
 use crate::{
     Element, ExitReceiver, Message, QuickMessage, get_settings,
+    ipc_listener::listen_ipc,
     pane_view::{self, PaneView},
     view,
 };
@@ -233,44 +234,8 @@ impl App {
 
         let (tx, rx) = ::flume::unbounded::<Message>();
         let xdg = app.settings.xdg().clone();
-
         let thread = enthread("spel-katalog-ipc-listener", async move || {
-            let runtime_dir = match xdg.get_runtime_directory() {
-                Ok(runtime_dir) => runtime_dir,
-                Err(err) => {
-                    ::log::error!("could not get runtime directory\n{err}");
-                    return;
-                }
-            };
-            if let Err(err) = ::std::fs::create_dir_all(runtime_dir) {
-                ::log::error!("could not create runtime directory {runtime_dir:?}\n{err}");
-                return;
-            }
-            let path = runtime_dir.join("spel-katalog-ipc.sock");
-            let tx = tx.clone();
-
-            let (listen, _) = ::katalog_lib::ipc::Dispatcher::builder()
-                .handler(|r| {
-                    r.key("install").fallible("install.err").handler(
-                        async move |message| -> Result<_, String> {
-                            let config =
-                                message.body_deserialized().map_err(|err| err.to_string())?;
-                            tx.send_async(Message::Ipc(config))
-                                .await
-                                .map_err(|err| err.to_string())?;
-                            Ok(::katalog_lib::ipc::Message {
-                                key: "install.response",
-                                body: "",
-                            }
-                            .sealed())
-                        },
-                    )
-                })
-                .finish()
-                .listen_at(&path);
-
-            let Err(err) = listen.await;
-            ::log::error!("ipc listener stopped\n{err}");
+            listen_ipc(tx, xdg).await
         });
 
         let (listen_ipc, drive_ipc) = match thread {
