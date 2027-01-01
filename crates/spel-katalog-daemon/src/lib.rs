@@ -26,21 +26,17 @@ impl RunDaemon {
     /// If the daemon cannot be ran.
     pub fn run(self) -> ::color_eyre::Result<!> {
         let xdg = ::xdg::BaseDirectories::with_prefix("spel-katalog");
-        let runtime_dir = xdg.get_runtime_directory().map_err(|err| {
-            eyre!("could not get runtime directory for `spel-katalog`").error(err)
-        })?;
-
-        ::std::fs::create_dir_all(runtime_dir)
-            .map_err(|err| eyre!("could not create runtime dir {runtime_dir:?}").error(err))?;
-
-        let path = runtime_dir.join("spel-katalog-daemon-ipc.sock");
+        let path = xdg
+            .place_runtime_file("spel-katalog-daemon-ipc.sock")
+            .map_err(|err| {
+                eyre!("could not get runtime directory for `spel-katalog`").error(err)
+            })?;
 
         let (listen, _) = Dispatcher::builder()
             .handler(|r| {
                 r.static_key(b"run")
                     .fallible("run.err")
                     .handler(async |message| -> ::color_eyre::Result<_> {
-                        ::log::info!("got run request:\n{message:#?}");
                         Message {
                             key: "run.response",
                             body: run::run(message.body_deserialized()?).await?,

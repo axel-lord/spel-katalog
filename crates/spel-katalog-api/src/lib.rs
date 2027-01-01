@@ -19,8 +19,8 @@ pub enum InstallError {
     #[error(transparent)]
     Exchange(#[from] ::katalog_lib::ipc::error::ExchangeError),
     /// Could not get runtime directory.
-    #[error(transparent)]
-    GetRuntimeDir(#[from] ::xdg::BaseDirectoriesError),
+    #[error("could not get socket file path\n{0}")]
+    GetSocketPath(#[from] ::std::io::Error),
     /// Message could not be serialized.
     #[error(transparent)]
     SerializeMessage(#[from] ::katalog_lib::ipc::error::SerializeMessageError),
@@ -36,12 +36,7 @@ pub async fn install_game(
     config: InstallerConfig,
     xdg: &BaseDirectories,
 ) -> Result<(), InstallError> {
-    // match IpcSender::connect(xdg, CHANNEL_NAME_APP).await {
-    //     Ok(conn) => conn.post(config).await.map_err(InstallError::Post),
-    //     Err(err) => Err(InstallError::Connect(ConnectError::new_boxed(err, config))),
-    // }
-
-    let path = xdg.get_runtime_directory()?.join(APP_SOCKET);
+    let path = xdg.get_runtime_file(APP_SOCKET)?;
 
     ::katalog_lib::ipc::exchange(
         &path,
@@ -65,8 +60,8 @@ pub enum GetRunningError {
     #[error(transparent)]
     Exchange(#[from] ::katalog_lib::ipc::error::ExchangeError),
     /// Could not get runtime directory.
-    #[error(transparent)]
-    GetRuntimeDir(#[from] ::xdg::BaseDirectoriesError),
+    #[error("could not get socket file path\n{0}")]
+    GetSocketPath(#[from] ::std::io::Error),
     /// Response could not be deserialized.
     #[error(transparent)]
     DeserializeResponse(#[from] ::katalog_lib::ipc::error::DeserializeMessageError),
@@ -79,7 +74,7 @@ pub enum GetRunningError {
 /// or the message cannot be successfully sent.
 #[expect(clippy::future_not_send, reason = "ipc library is not send")]
 pub async fn get_running_games(xdg: &BaseDirectories) -> Result<Children, GetRunningError> {
-    let path = xdg.get_runtime_directory()?.join(DAEMON_SOCKET);
+    let path = xdg.get_runtime_file(DAEMON_SOCKET)?;
 
     let response = ::katalog_lib::ipc::exchange(
         &path,

@@ -181,12 +181,12 @@ impl App {
         let game_native = game.clone();
         let run_game = ::smol::unblock(move || {
             ::smol::block_on(async {
-                let runtime_dir = settings
+                let path = settings
                     .xdg()
-                    .get_runtime_directory()
+                    .get_runtime_file("spel-katalog-daemon-ipc.sock")
                     .map_err(|err| ::log::error!("could not get runtime directory\n{err}"))
                     .ok()?;
-                let path = runtime_dir.join("spel-katalog-daemon-ipc.sock");
+
                 ::log::info!("sending game run ipc request\n{game:#?}");
                 let run_config = daemon::request::RunConfig {
                     config: game,

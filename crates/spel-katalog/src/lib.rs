@@ -15,6 +15,7 @@ pub(crate) use self::{
 
 mod app;
 mod exit_channel;
+mod ipc_listener;
 mod message;
 mod run_game;
 mod subscription;
