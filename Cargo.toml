@@ -12,7 +12,6 @@ members = [
 	"crates/spel-katalog-formats",
 	"crates/spel-katalog-functional",
 	"crates/spel-katalog-install",
-	"crates/spel-katalog-ipc",
 	"crates/spel-katalog-lazy",
 	"crates/spel-katalog-log",
 	"crates/spel-katalog-log/crates/view",
@@ -89,15 +88,12 @@ clap_complete = "4.6.12"
 color-eyre = "0.6.5"
 convert_case = "0.12.0"
 dashmap = "6.2.1"
-derive-new = "0.7.0"
 derive_more = "2.1.1"
 either = "1.19.0"
 env_logger = "0.11.13"
 flate2 = "1.2.0"
 flume = "0.12.0"
 futures = "0.3.34"
-http-body-util = "0.1.5"
-hyper = "1.13.1"
 iced_aw = { version = "0.14.1", default-features = false }
 iced_core = { version = "0.14.0", features = ["crisp", "advanced"] }
 iced_futures = { version = "0.14.0", features = ["smol"] }
@@ -112,11 +108,8 @@ itertools = "0.15.0"
 log = "0.4.35"
 memchr = "2.8.4"
 mimalloc = "0.1.52"
-nalgebra = "0.35.0"
-once_cell = "1.21.4"
 open = "5.4.5"
 parking_lot = "0.13.0"
-paste = "1.0.15"
 pin-project = "1.2.0"
 pretty_assertions = "1.4.1"
 prettyplease = "0.3.2"
@@ -132,12 +125,9 @@ rusqlite = "0.43.0"
 rustc-hash = "2.1.5"
 rustix = "1.1.7"
 serde = "1.0.230"
-serde_bytes = "0.11.19"
 serde_json = "1.0.157"
 shell-words = "1.1.1"
-smallvec = "1.16.7"
 smol = "2.0.2"
-smol-hyper = "0.1.1"
 spel-katalog-cli = { path = "crates/spel-katalog/crates/cli" }
 spel-katalog-common = { path = "crates/spel-katalog-common" }
 spel-katalog-formats = { path = "crates/spel-katalog-formats" }
@@ -146,7 +136,6 @@ spel-katalog-gather = { path = "crates/spel-katalog/crates/gather" }
 spel-katalog-info = { path = "crates/spel-katalog/crates/info" }
 spel-katalog-install = { path = "crates/spel-katalog-install" }
 spel-katalog-installer = { path = "crates/spel-katalog/crates/installer" }
-spel-katalog-ipc = { path = "crates/spel-katalog-ipc" }
 spel-katalog-lazy = { path = "crates/spel-katalog-lazy" }
 spel-katalog-log = { path = "crates/spel-katalog-log" }
 spel-katalog-log-view = { path = "crates/spel-katalog-log/crates/view" }
@@ -187,3 +176,4 @@ spel-katalog-fold-with = { path = "crates/spel-katalog-fold-with" }
 spel-katalog-list-menu = { path = "crates/spel-katalog-widget/crates/list-menu" }
 spel-katalog-api = { path = "crates/spel-katalog-api" }
 spel-katalog-functional = { path = "crates/spel-katalog-functional" }
+katalog-lib = { git = "https://github.com/axel-lord/katalog-lib.git" }

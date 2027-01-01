@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 thiserror.workspace = true
 spel-katalog-formats.workspace = true
-spel-katalog-ipc.workspace = true
+katalog-lib = { workspace = true, features = ["serde"] }
 xdg.workspace = true
 
 [lints]

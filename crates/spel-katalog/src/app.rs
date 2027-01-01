@@ -9,6 +9,7 @@ use ::iced_core::{Alignment::Center, Font, Length::Fill, font, window};
 use ::iced_runtime::Task;
 use ::iced_widget::{self as widget, Column, Container, Row, text, text_input, toggler, value};
 use ::rustc_hash::FxHashMap;
+use ::smol::{block_on, unblock};
 use ::spel_katalog_cli::Run;
 use ::spel_katalog_common::{OrRequest, StatusSender, w};
 use ::spel_katalog_enthread::enthread;
@@ -234,45 +235,59 @@ impl App {
         let xdg = app.settings.xdg().clone();
 
         let thread = enthread("spel-katalog-ipc-listener", async move || {
-            let listener =
-                match ::spel_katalog_ipc::IpcListener::create("spel-katalog-ipc", &xdg).await {
-                    Ok(listener) => listener,
-                    Err(err) => {
-                        ::log::error!("could not create ipc listener\n{err}");
-                        return;
-                    }
-                };
+            let runtime_dir = match xdg.get_runtime_directory() {
+                Ok(runtime_dir) => runtime_dir,
+                Err(err) => {
+                    ::log::error!("could not get runtime directory\n{err}");
+                    return;
+                }
+            };
+            if let Err(err) = ::std::fs::create_dir_all(runtime_dir) {
+                ::log::error!("could not create runtime directory {runtime_dir:?}\n{err}");
+                return;
+            }
+            let path = runtime_dir.join("spel-katalog-ipc.sock");
+            let tx = tx.clone();
 
-            let Err(err) = listener
-                .resolve(async |resolver| {
-                    resolver
-                        .post(async |resolver| {
-                            resolver
-                                .resource(async |message| {
-                                    tx.send_async(Message::Ipc(message)).await?;
-                                    Ok(())
-                                })
+            let (listen, _) = ::katalog_lib::ipc::Dispatcher::builder()
+                .handler(|r| {
+                    r.key("install").fallible("install.err").handler(
+                        async move |message| -> Result<_, String> {
+                            let config =
+                                message.body_deserialized().map_err(|err| err.to_string())?;
+                            tx.send_async(Message::Ipc(config))
                                 .await
-                        })
-                        .await
+                                .map_err(|err| err.to_string())?;
+                            Ok(::katalog_lib::ipc::Message {
+                                key: "install.response",
+                                body: "",
+                            }
+                            .sealed())
+                        },
+                    )
                 })
-                .await;
+                .finish()
+                .listen_at(&path);
 
-            ::log::error!("ipc error\n{err}");
+            let Err(err) = listen.await;
+            ::log::error!("ipc listener stopped\n{err}");
         });
 
-        let listen_ipc = if let Err(err) = thread {
-            ::log::error!("could not create ipc thread\n{err}");
-            Task::none()
-        } else {
-            Task::stream(rx.into_stream())
+        let (listen_ipc, drive_ipc) = match thread {
+            Err(err) => {
+                ::log::error!("could not create ipc thread\n{err}");
+                (Task::none(), Task::none())
+            }
+            Ok(future) => (
+                Task::stream(rx.into_stream()),
+                Task::future(future).discard(),
+            ),
         };
 
         let xdg = app.settings.xdg().clone();
-        let receive_ids = Task::future(
-            async move { ::spel_katalog_api::get_running_games(&xdg).await },
-        )
-        .then(|children| match children {
+        let receive_ids =
+            unblock(move || block_on(async { ::spel_katalog_api::get_running_games(&xdg).await }));
+        let receive_ids = Task::future(receive_ids).then(|children| match children {
             Ok(::spel_katalog_formats::daemon::response::Children { children }) => children
                 .into_iter()
                 .map(|pid| Message::ViewProcess { pid })
@@ -292,6 +307,7 @@ impl App {
             open_term,
             show_settings,
             listen_ipc,
+            drive_ipc,
             receive_ids,
         ]);
 

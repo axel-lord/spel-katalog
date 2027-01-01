@@ -14,9 +14,9 @@ flume = { workspace = true, features = ["async"] }
 log.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 serde_json.workspace = true
+katalog-lib = { workspace = true, features = ["serde"] }
 smol.workspace = true
 spel-katalog-formats.workspace = true
-spel-katalog-ipc.workspace = true
 spel-katalog-run.workspace = true
 spel-katalog-settings.workspace = true
 spel-katalog-sink.workspace = true
